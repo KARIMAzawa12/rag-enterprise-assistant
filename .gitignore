@@ -1,0 +1,17 @@
+# Environnement virtuel
+.venv/
+
+# Python
+__pycache__/
+*.pyc
+
+# Secrets
+.env
+
+# Données générées
+chroma_db/
+data/processed/
+
+# IDE / OS
+.vscode/
+.DS_Store
