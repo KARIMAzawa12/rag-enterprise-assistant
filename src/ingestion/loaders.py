@@ -41,3 +41,17 @@ def load_docx(path: str) -> Document:
         text="\n".join(paragraphs),
         metadata={"source": file_path.name, "page": 1},
     )
+
+def load_document(path: str) -> list[Document]:
+    file_path = Path(path)
+    if not file_path.exists():
+        raise FileNotFoundError(f"File not found: {file_path}")
+
+    extension = file_path.suffix.lower()
+    if extension == ".pdf":
+        return load_pdf(path)
+    if extension == ".txt":
+        return [load_txt(path)]
+    if extension == ".docx":
+        return [load_docx(path)]
+    raise ValueError(f"Unsupported file type: '{extension}'")
