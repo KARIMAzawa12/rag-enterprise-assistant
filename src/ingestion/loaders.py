@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from pypdf import PdfReader
+from docx import Document as DocxDocument
 
 
 @dataclass
@@ -32,3 +33,11 @@ def load_pdf(path: str) -> list[Document]:
             )
         )
     return documents
+def load_docx(path: str) -> Document:
+    file_path = Path(path)
+    docx_file = DocxDocument(str(file_path))
+    paragraphs = [p.text for p in docx_file.paragraphs if p.text.strip()]
+    return Document(
+        text="\n".join(paragraphs),
+        metadata={"source": file_path.name, "page": 1},
+    )
