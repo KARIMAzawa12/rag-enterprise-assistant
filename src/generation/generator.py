@@ -71,7 +71,6 @@ def generate_answer(question: str, top_k: int = 6) -> dict:
         contents=f"Extraits :\n{build_context(hits)}\n\nQuestion : {question}",
         config=types.GenerateContentConfig(
             system_instruction=SYSTEM_PROMPT,
-            max_output_tokens=800,
-        ),
+            max_output_tokens=4096,        ),
     )
     return {"answer": response.text, "sources": hits}
