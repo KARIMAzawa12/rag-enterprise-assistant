@@ -19,7 +19,7 @@ def make_chunk_id(metadata: dict) -> str:
     return f"{metadata['source']}::p{metadata['page']}::c{metadata['chunk_index']}"
 
 
-def add_chunks(chunks: list[Document], batch_size: int = 64) -> int:
+def add_chunks(chunks: list[Document], doc_type: str = "company", batch_size: int = 64) -> int:
     collection = get_collection()
     for start in range(0, len(chunks), batch_size):
         batch = chunks[start:start + batch_size]
@@ -28,6 +28,6 @@ def add_chunks(chunks: list[Document], batch_size: int = 64) -> int:
             ids=[make_chunk_id(chunk.metadata) for chunk in batch],
             documents=texts,
             embeddings=embed_texts(texts),
-            metadatas=[chunk.metadata for chunk in batch],
+            metadatas=[{**chunk.metadata, "doc_type": doc_type} for chunk in batch],
         )
     return collection.count()

@@ -1,0 +1,105 @@
+
+CHECKLIST = [
+    {
+        "id": 1,
+        "title": "Consentement et licéité du traitement",
+        "law_query": "le traitement des données à caractère personnel ne peut être effectué que si la personne concernée a indubitablement donné son consentement ou si l'une des autres conditions de licéité prévues par la loi est remplie",
+        "company_query": "consentement des clients pour la collecte et le traitement de leurs données, ainsi que les autres bases légales justifiant le traitement",
+    },
+    {
+        "id": 2,
+        "title": "Information préalable des personnes",
+        "law_query": "informer préalablement la personne concernée de l'identité du responsable du traitement, des finalités du traitement, des destinataires des données et de ses droits",
+        "company_query": "information des clients sur la collecte, les finalités, les destinataires des données et leurs droits",
+    },
+    {
+        "id": 3,
+        "title": "Durée de conservation limitée",
+        "law_query": "les données à caractère personnel doivent être conservées pendant une durée n'excédant pas celle nécessaire aux finalités pour lesquelles elles sont collectées ou traitées",
+        "company_query": "durée de conservation des données personnelles, politique d'archivage et procédures de suppression des données",
+    },
+    {
+        "id": 4,
+        "title": "Droit d'accès",
+        "law_query": "la personne concernée dispose d'un droit d'accès lui permettant d'obtenir gratuitement et à des intervalles raisonnables la confirmation que ses données sont traitées et la communication des informations prévues par la loi",
+        "company_query": "procédure de traitement des demandes d'accès des clients à leurs données personnelles",
+    },
+    {
+        "id": 5,
+        "title": "Droit de rectification et d'effacement",
+        "law_query": "droit de rectification, d'actualisation, d'effacement ou de verrouillage des données personnelles incomplètes ou inexactes",
+        "company_query": "procédures de rectification, de correction, de mise à jour ou de suppression des données personnelles des clients",
+    },
+    {
+        "id": 6,
+        "title": "Droit d'opposition",
+        "law_query": "droit de s'opposer pour des motifs légitimes au traitement des données personnelles et droit de s'opposer sans frais à leur utilisation à des fins de prospection notamment commerciale",
+        "company_query": "procédure de désinscription, opposition au marketing direct et à la prospection commerciale",
+    },
+    {
+        "id": 7,
+        "title": "Sécurité et confidentialité des traitements",
+        "law_query": "le responsable du traitement doit mettre en œuvre des mesures techniques et organisationnelles appropriées pour protéger les données personnelles contre la destruction accidentelle ou illicite, la perte, l'altération, la diffusion ou l'accès non autorisé",
+        "company_query": "mesures techniques et organisationnelles de sécurité, contrôle des accès, chiffrement, sauvegardes et protection des données stockées",
+    },
+    {
+        "id": 8,
+        "title": "Déclaration ou autorisation préalable auprès de la CNDP",
+        "law_query": "les traitements de données à caractère personnel sont soumis selon leur nature à une déclaration préalable ou à une autorisation préalable auprès de la Commission nationale de contrôle de la protection des données à caractère personnel",
+        "company_query": "déclarations, autorisations, récépissés et formalités effectuées auprès de la CNDP pour les traitements de données personnelles",
+    },
+    {
+        "id": 9,
+        "title": "Transfert de données vers l'étranger",
+        "law_query": "le transfert de données à caractère personnel vers un pays étranger est soumis aux conditions et garanties prévues par la loi, notamment concernant le niveau de protection des données dans le pays destinataire",
+        "company_query": "hébergement ou transfert des données personnelles hors du Maroc, prestataires cloud, serveurs étrangers et garanties de transfert",
+    },
+    {
+        "id": 10,
+        "title": "Limitation des finalités du traitement",
+        "law_query": "les données personnelles doivent être collectées pour des finalités déterminées, explicites et légitimes et ne pas être traitées ultérieurement de manière incompatible avec ces finalités",
+        "company_query": "finalités déclarées de collecte et utilisation réelle des données personnelles par l'entreprise",
+    },
+    {
+        "id": 11,
+        "title": "Minimisation et proportionnalité des données",
+        "law_query": "les données à caractère personnel doivent être adéquates, pertinentes et non excessives au regard des finalités pour lesquelles elles sont collectées et traitées",
+        "company_query": "catégories et quantité de données personnelles collectées par rapport aux besoins réels de l'entreprise",
+    },
+    {
+        "id": 12,
+        "title": "Exactitude et mise à jour des données",
+        "law_query": "les données personnelles doivent être exactes et si nécessaire mises à jour, les données inexactes ou incomplètes doivent être effacées ou rectifiées",
+        "company_query": "procédures de vérification, d'actualisation et de correction des données personnelles des clients",
+    },
+    {
+        "id": 13,
+        "title": "Protection des données sensibles",
+        "law_query": "le traitement des données sensibles notamment celles relatives à l'origine raciale ou ethnique, aux opinions politiques, aux convictions religieuses, à l'appartenance syndicale, à la santé ou à la vie sexuelle est interdit en principe, sous réserve des exceptions et conditions prévues par la loi",
+        "company_query": "collecte et traitement des données sensibles des clients, notamment données de santé, opinions politiques, convictions religieuses, appartenance syndicale et données biométriques",
+    },
+    {
+        "id": 14,
+        "title": "Encadrement contractuel des sous-traitants",
+        "law_query": "le responsable du traitement doit choisir un sous-traitant présentant des garanties suffisantes de sécurité et encadrer le traitement par un contrat écrit précisant les obligations du sous-traitant et son intervention uniquement sur instruction du responsable du traitement",
+        "company_query": "contrats avec les prestataires, sous-traitants informatiques, fournisseurs cloud et garanties de protection des données personnelles",
+    },
+    {
+        "id": 15,
+        "title": "Obligation de confidentialité et secret professionnel",
+        "law_query": "les personnes ayant connaissance des données personnelles dans l'exercice de leurs fonctions sont tenues au secret professionnel conformément aux dispositions légales applicables",
+        "company_query": "engagements de confidentialité des employés, accès aux données clients et obligations de secret professionnel",
+    },
+    {
+        "id": 16,
+        "title": "Encadrement de la communication des données à des tiers",
+        "law_query": "la communication des données personnelles à des tiers doit respecter les finalités du traitement, les conditions de licéité et les dispositions légales relatives à la communication des données",
+        "company_query": "partage, transmission ou communication des données personnelles des clients à des partenaires commerciaux, prestataires et autres tiers",
+    },
+    {
+        "id": 17,
+        "title": "Encadrement des décisions automatisées",
+        "law_query": "les décisions produisant des effets juridiques à l'égard d'une personne ne doivent pas être fondées exclusivement sur un traitement automatisé destiné à évaluer certains aspects de sa personnalité, sous réserve des exceptions prévues par la loi",
+        "company_query": "utilisation de systèmes automatisés, intelligence artificielle, scoring, profilage et décisions automatiques concernant les clients",
+    },
+]
