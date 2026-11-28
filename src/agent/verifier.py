@@ -30,18 +30,23 @@ def normalize(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+def _words(text: str) -> str:
+    return re.sub(r"[\W_]+", " ", normalize(text)).strip()
+
+
 def quote_in_text(quote: str, text: str) -> bool:
-    haystack = normalize(text)
-    fragments = [normalize(part).strip('" ') for part in ELLIPSIS.split(quote)]
+    haystack = f" {_words(text)} "
+    fragments = [_words(part) for part in ELLIPSIS.split(quote)]
     fragments = [fragment for fragment in fragments if len(fragment) >= MIN_FRAGMENT_LENGTH]
     if not fragments:
         return False
     position = 0
     for fragment in fragments:
-        found = haystack.find(fragment, position)
+        needle = f" {fragment} "
+        found = haystack.find(needle, position)
         if found == -1:
             return False
-        position = found + len(fragment)
+        position = found + len(needle) - 1
     return True
 
 
