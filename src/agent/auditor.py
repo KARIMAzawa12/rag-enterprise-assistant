@@ -7,10 +7,10 @@ from google.genai import errors, types
 
 from src.agent.checklist import CHECKLIST
 from src.agent.tools import save_report
+from src.agent.verifier import verify_result
 from src.generation.generator import generate_with_fallback
 from src.retrieval.retriever import build_where, retrieve
 from src.vectorstore.store import get_collection
-from src.agent.verifier import verify_result
 
 DISCLAIMER = (
     "> ⚠️ Outil d'aide à la vérification : ne remplace pas un avis juridique. "
@@ -64,6 +64,17 @@ def _parse(text: str) -> dict:
     return result
 
 
+def _models() -> list[str]:
+    names = (os.getenv("GEMINI_MODEL", "gemini-3.8-flash"), os.getenv("GEMINI_FALLBACK_MODEL"))
+    return [name for name in names if name]
+
+
+def _as_str_list(value) -> list[str]:
+    if isinstance(value, str):
+        return [value] if value.strip() else []
+    if isinstance(value, list):
+        return [str(item) for item in value if str(item).strip()]
+    return []
 
 
 def audit_requirement(
@@ -100,6 +111,7 @@ def audit_requirement(
         result, [hit["text"] for hit in company_hits], law_hits
     )
     return result
+
 
 def audit_company(
     progress=None,
