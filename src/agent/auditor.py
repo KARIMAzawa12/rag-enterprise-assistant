@@ -10,6 +10,7 @@ from src.agent.tools import save_report
 from src.generation.generator import generate_with_fallback
 from src.retrieval.retriever import build_where, retrieve
 from src.vectorstore.store import get_collection
+from src.agent.verifier import verify_result
 
 DISCLAIMER = (
     "> ⚠️ Outil d'aide à la vérification : ne remplace pas un avis juridique. "
@@ -63,12 +64,18 @@ def _parse(text: str) -> dict:
     return result
 
 
+
+
 def audit_requirement(
-    client, models: list[str], item: dict, company_source: str | None = None
+    client,
+    models: list[str],
+    item: dict,
+    company_source: str | None = None,
+    company_doc_type: str = "company",
 ) -> dict:
     law_hits = retrieve(item["law_query"], top_k=4, doc_type="law")
     company_hits = retrieve(
-        item["company_query"], top_k=3, doc_type="company", source=company_source
+        item["company_query"], top_k=3, doc_type=company_doc_type, source=company_source
     )
     contents = (
         f"Exigence : {item['title']}\n\n"
@@ -87,39 +94,28 @@ def audit_requirement(
         result = {**_EMPTY, "justification": "Service indisponible pour cette exigence."}
     result["id"] = item["id"]
     result["title"] = item["title"]
+    for key in ("evidence", "law_refs"):
+        result[key] = _as_str_list(result.get(key))
+    result["verification"] = verify_result(
+        result, [hit["text"] for hit in company_hits], law_hits
+    )
     return result
 
-
-def audit_requirement(client, models: list[str], item: dict) -> dict:
-    law_hits = retrieve(item["law_query"], top_k=4, doc_type="law")
-    company_hits = retrieve(item["company_query"], top_k=3, doc_type="company")
-    contents = (
-        f"Exigence : {item['title']}\n\n"
-        f"EXTRAITS DE LA LOI :\n{_block('L', law_hits)}\n\n"
-        f"EXTRAITS DE LA POLITIQUE DE L'ENTREPRISE :\n{_block('E', company_hits)}"
-    )
-    config = types.GenerateContentConfig(
-        system_instruction=AUDIT_PROMPT,
-        max_output_tokens=4096,
-        response_mime_type="application/json",
-    )
-    try:
-        response = generate_with_fallback(client, models, contents, config)
-        result = _parse(response.text or "")
-    except errors.APIError:
-        result = {**_EMPTY, "justification": "Service indisponible pour cette exigence."}
-    result["id"] = item["id"]
-    result["title"] = item["title"]
-    return result
-
-
-def audit_company(progress=None, company_source: str | None = None) -> list[dict]:
+def audit_company(
+    progress=None,
+    company_source: str | None = None,
+    company_doc_type: str = "company",
+) -> list[dict]:
     collection = get_collection()
     if not collection.get(where={"doc_type": "law"}, limit=1)["ids"]:
         raise ValueError("Aucun document indexé avec doc_type='law'.")
-    company_where = build_where("company", company_source)
+    company_where = build_where(company_doc_type, company_source)
     if not collection.get(where=company_where, limit=1)["ids"]:
-        target = f"source='{company_source}'" if company_source else "doc_type='company'"
+        target = (
+            f"source='{company_source}'"
+            if company_source
+            else f"doc_type='{company_doc_type}'"
+        )
         raise ValueError(f"Aucun document indexé avec {target}.")
     client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
     models = _models()
@@ -127,8 +123,11 @@ def audit_company(progress=None, company_source: str | None = None) -> list[dict
     for index, item in enumerate(CHECKLIST, start=1):
         if progress:
             progress(index, len(CHECKLIST), item["title"])
-        results.append(audit_requirement(client, models, item, company_source))
+        results.append(
+            audit_requirement(client, models, item, company_source, company_doc_type)
+        )
     return results
+
 
 def build_report(results: list[dict], company_name: str) -> str:
     lines = [
