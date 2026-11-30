@@ -26,8 +26,9 @@ Rédige une clause en français, à ajouter à la politique, qui satisfait l'exi
 Réponds uniquement avec un objet JSON : {"clause_text": "..."}
 Règles :
 - N'invente jamais un fait propre à l'entreprise (durée précise, numéro de récépissé CNDP,
-  nom du prestataire, mesure technique non mentionnée). Écris à la place
-  [À COMPLÉTER : description de l'information attendue].
+  nom du prestataire, mesure technique non mentionnée). Écris à la place un champ qui
+  nomme précisément l'information manquante, par exemple [À COMPLÉTER : durée de
+  conservation en années] ou [À COMPLÉTER : nom du prestataire d'hébergement].
 - Ne cite aucun numéro d'article.
 - 3 phrases maximum, style contractuel, à l'indicatif.
 - Si une disposition actuelle est contraire à la loi, la clause la remplace explicitement."""

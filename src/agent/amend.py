@@ -6,8 +6,9 @@ ARTICLE_OFFSET = 100
 
 PLACEHOLDER = re.compile(r"\[\s*[AÀ]\s+COMPL[ÉE]TER[^\]]*\]", re.IGNORECASE)
 NUMBER = re.compile(r"\d+")
-ARTICLE_CITATION = re.compile(r"\barticle\s*\d", re.IGNORECASE)
-
+ARTICLE_CITATION = re.compile(
+    r"\barticle\s*\d+\b(?!\s+de\s+la\s+(?:pr[ée]sente\s+)?politique)", re.IGNORECASE
+)
 
 def find_flags(clause: str, source_texts: list[str]) -> list[str]:
     visible = PLACEHOLDER.sub("", clause)

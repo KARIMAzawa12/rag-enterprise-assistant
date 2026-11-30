@@ -44,3 +44,12 @@ def test_compare_flags_analysis_error():
     before = [result(1, "Non conforme")]
     after = {1: result(1, "Erreur d'analyse", "error")}
     assert compare_results(before, after)[0]["change"] == "erreur d'analyse"
+
+def test_reference_to_the_companys_own_article_is_not_flagged():
+    flags = find_flags("L'article 2 de la politique actuelle est remplacé.", ["Article 2 Consentement"])
+    assert flags == []
+
+
+def test_law_article_citation_is_still_flagged():
+    flags = find_flags("Conformément à l'article 7 de la loi, ...", ["Article 7 Droit d'accès"])
+    assert "cite un numéro d'article" in flags
