@@ -3,8 +3,9 @@ from dataclasses import dataclass
 from typing import Annotated, Callable, TypedDict
 
 from langgraph.graph import END, START, StateGraph
+from langgraph.types import interrupt
 
-from src.agent.amend import compare_results
+from src.agent.amend import PLACEHOLDER, compare_results
 from src.agent.risk import assess_risks
 
 ERROR_VERDICT = "Erreur d'analyse"
@@ -16,6 +17,8 @@ class AgentState(TypedDict, total=False):
     results: list[dict]
     baseline: list[dict]
     fixes: list[dict]
+    approved_fixes: list[dict]
+    rejected: list[int]
     targets: list[int]
     fixed_now: list[int]
     human_todo: list[int]
@@ -62,7 +65,48 @@ def cap_for_placeholders(after: dict, fixes: list[dict]) -> tuple[dict, list[int
     return capped, sorted(human)
 
 
-def build_graph(tools: AgentTools, max_iterations: int = 2, batch_size: int = 4):
+def apply_review(pending: list[dict], decisions) -> tuple[list[dict], list[int], int]:
+    """Nothing is approved unless a decision says so explicitly."""
+    by_id = {}
+    for decision in decisions or []:
+        if not isinstance(decision, dict):
+            continue
+        try:
+            by_id[int(decision["id"])] = decision
+        except (KeyError, TypeError, ValueError):
+            continue
+    approved, rejected, edited = [], [], 0
+    for fix in pending:
+        decision = by_id.get(fix["id"], {})
+        if decision.get("action") != "approve":
+            rejected.append(fix["id"])
+            continue
+        text = str(decision.get("clause_text") or "").strip()
+        if text and text != fix["clause_text"]:
+            fix = {
+                **fix,
+                "clause_text": text,
+                "placeholders": len(PLACEHOLDER.findall(text)),
+                "flags": ["modifiée par un humain"],
+            }
+            edited += 1
+        approved.append(fix)
+    return approved, rejected, edited
+
+
+def build_graph(
+    tools: AgentTools,
+    max_iterations: int = 2,
+    batch_size: int = 4,
+    human_review: bool = False,
+    checkpointer=None,
+):
+    if human_review and checkpointer is None:
+        raise ValueError("human_review=True nécessite un checkpointer (ex. MemorySaver()).")
+
+    def skipped(state: AgentState) -> list[int]:
+        return sorted(set(state["human_todo"]) | set(state["rejected"]))
+
     def audit_node(state: AgentState) -> dict:
         results = tools.audit(state["source"])
         return {
@@ -70,12 +114,14 @@ def build_graph(tools: AgentTools, max_iterations: int = 2, batch_size: int = 4)
             "baseline": results,
             "iteration": 0,
             "fixes": [],
+            "approved_fixes": [],
+            "rejected": [],
             "human_todo": [],
             "trace": [f"{len(results)} exigences auditées, {len(assess_risks(results))} écarts"],
         }
 
     def plan_node(state: AgentState) -> dict:
-        targets = select_targets(state["results"], state["human_todo"], batch_size)
+        targets = select_targets(state["results"], skipped(state), batch_size)
         iteration = state["iteration"] + 1
         return {
             "targets": targets,
@@ -93,8 +139,44 @@ def build_graph(tools: AgentTools, max_iterations: int = 2, batch_size: int = 4)
             "trace": [f"{len(with_clause)} clause(s) proposée(s) sur {len(new_fixes)}"],
         }
 
+    def review_node(state: AgentState) -> dict:
+        by_id = {fix["id"]: fix for fix in state["fixes"]}
+        pending = [by_id[i] for i in state["fixed_now"]]
+        if human_review:
+            decisions = interrupt(
+                {
+                    "kind": "clause_review",
+                    "iteration": state["iteration"],
+                    "clauses": [
+                        {
+                            "id": fix["id"],
+                            "title": fix["title"],
+                            "verdict": fix["verdict"],
+                            "clause_text": fix["clause_text"],
+                            "placeholders": fix.get("placeholders", 0),
+                            "flags": fix.get("flags", []),
+                        }
+                        for fix in pending
+                    ],
+                }
+            )
+            approved, rejected, edited = apply_review(pending, decisions)
+            mode = "revue humaine"
+        else:
+            approved, rejected, edited = pending, [], 0
+            mode = "approbation automatique"
+        return {
+            "approved_fixes": merge_by_id(state["approved_fixes"], approved),
+            "fixed_now": [fix["id"] for fix in approved],
+            "rejected": sorted(set(state["rejected"]) | set(rejected)),
+            "trace": [
+                f"{mode} : {len(approved)} approuvée(s) (dont {edited} modifiée(s)), "
+                f"{len(rejected)} rejetée(s)"
+            ],
+        }
+
     def amend_node(state: AgentState) -> dict:
-        amended = tools.index_amended(state["source"], state["fixes"])
+        amended = tools.index_amended(state["source"], state["approved_fixes"])
         return {"amended_source": amended, "trace": [f"document amendé : {amended}"]}
 
     def reaudit_node(state: AgentState) -> dict:
@@ -102,8 +184,8 @@ def build_graph(tools: AgentTools, max_iterations: int = 2, batch_size: int = 4)
         raw = tools.reaudit(ids, state["amended_source"])
         ok = {i: result for i, result in raw.items() if result["verdict"] != ERROR_VERDICT}
         errored = sorted(set(raw) - set(ok))
-        new_fixes = [fix for fix in state["fixes"] if fix["id"] in ids]
-        after, human = cap_for_placeholders(ok, new_fixes)
+        approved = [fix for fix in state["approved_fixes"] if fix["id"] in ids]
+        after, human = cap_for_placeholders(ok, approved)
         before = {result["id"]: result["verdict"] for result in state["results"]}
         lines = []
         for i in sorted(after):
@@ -122,37 +204,45 @@ def build_graph(tools: AgentTools, max_iterations: int = 2, batch_size: int = 4)
         changed = sum(1 for row in rows if row["change"] != "inchangé")
         return {
             "summary": rows,
-            "trace": [f"terminé : {changed} exigence(s) modifiée(s), "
-                      f"{len(state['human_todo'])} à compléter par un humain"],
+            "trace": [
+                f"terminé : {changed} exigence(s) modifiée(s), "
+                f"{len(state['human_todo'])} à compléter par un humain, "
+                f"{len(state['rejected'])} clause(s) rejetée(s)"
+            ],
         }
 
     def after_plan(state: AgentState) -> str:
         return "fix" if state["targets"] else "finish"
 
     def after_fix(state: AgentState) -> str:
+        return "review" if state["fixed_now"] else "finish"
+
+    def after_review(state: AgentState) -> str:
         return "amend" if state["fixed_now"] else "finish"
 
     def after_reaudit(state: AgentState) -> str:
         if state["iteration"] >= max_iterations:
             return "finish"
-        remaining = select_targets(state["results"], state["human_todo"], batch_size)
+        remaining = select_targets(state["results"], skipped(state), batch_size)
         return "plan" if remaining else "finish"
 
     graph = StateGraph(AgentState)
     graph.add_node("audit", audit_node)
     graph.add_node("plan", plan_node)
     graph.add_node("fix", fix_node)
+    graph.add_node("review", review_node)
     graph.add_node("amend", amend_node)
     graph.add_node("reaudit", reaudit_node)
     graph.add_node("finish", finish_node)
     graph.add_edge(START, "audit")
     graph.add_edge("audit", "plan")
     graph.add_conditional_edges("plan", after_plan, {"fix": "fix", "finish": "finish"})
-    graph.add_conditional_edges("fix", after_fix, {"amend": "amend", "finish": "finish"})
+    graph.add_conditional_edges("fix", after_fix, {"review": "review", "finish": "finish"})
+    graph.add_conditional_edges("review", after_review, {"amend": "amend", "finish": "finish"})
     graph.add_edge("amend", "reaudit")
     graph.add_conditional_edges("reaudit", after_reaudit, {"plan": "plan", "finish": "finish"})
     graph.add_edge("finish", END)
-    return graph.compile()
+    return graph.compile(checkpointer=checkpointer)
 
 
 def real_tools(use_cache: bool = True) -> AgentTools:
