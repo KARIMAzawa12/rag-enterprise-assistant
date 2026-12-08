@@ -5,8 +5,6 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import errors, types
 
-from src.retrieval.retriever import retrieve
-
 load_dotenv()
 
 SYSTEM_PROMPT = (
@@ -18,6 +16,8 @@ SYSTEM_PROMPT = (
 )
 
 RETRYABLE_CODES = {429, 500, 503}
+TRANSIENT_NAMES = {"TimeoutException", "TransportError"}
+REQUEST_TIMEOUT_MS = int(os.getenv("GEMINI_TIMEOUT_S", "60")) * 1000
 
 
 def build_context(hits: list[dict]) -> str:
@@ -30,7 +30,29 @@ def build_context(hits: list[dict]) -> str:
     return "\n\n".join(blocks)
 
 
+def is_transient_network_error(error: BaseException) -> bool:
+    if isinstance(error, (TimeoutError, ConnectionError)):
+        return True
+    return any(cls.__name__ in TRANSIENT_NAMES for cls in type(error).__mro__)
+
+
+def _with_timeout(config):
+    if getattr(config, "http_options", None) is not None:
+        return config
+    return config.model_copy(
+        update={"http_options": types.HttpOptions(timeout=REQUEST_TIMEOUT_MS)}
+    )
+
+
+def _as_api_error(error: BaseException) -> errors.APIError:
+    return errors.ServerError(
+        503,
+        {"error": {"code": 503, "message": f"Réseau : {type(error).__name__}", "status": "UNAVAILABLE"}},
+    )
+
+
 def call_with_retry(client, model: str, contents: str, config, attempts: int = 3):
+    config = _with_timeout(config)
     for attempt in range(attempts):
         try:
             return client.models.generate_content(
@@ -39,7 +61,12 @@ def call_with_retry(client, model: str, contents: str, config, attempts: int = 3
         except errors.APIError as error:
             if error.code not in RETRYABLE_CODES or attempt == attempts - 1:
                 raise
-            time.sleep(min(2 ** (attempt + 1), 10))
+        except Exception as error:
+            if not is_transient_network_error(error):
+                raise
+            if attempt == attempts - 1:
+                raise _as_api_error(error) from error
+        time.sleep(min(2 ** (attempt + 1), 10))
 
 
 def generate_with_fallback(client, models: list[str], contents: str, config):
@@ -55,6 +82,8 @@ def generate_with_fallback(client, models: list[str], contents: str, config):
 
 
 def generate_answer(question: str, top_k: int = 6) -> dict:
+    from src.retrieval.retriever import retrieve
+
     hits = retrieve(question, top_k=top_k)
     client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
     models = [
@@ -71,6 +100,7 @@ def generate_answer(question: str, top_k: int = 6) -> dict:
         contents=f"Extraits :\n{build_context(hits)}\n\nQuestion : {question}",
         config=types.GenerateContentConfig(
             system_instruction=SYSTEM_PROMPT,
-            max_output_tokens=4096,        ),
+            max_output_tokens=4096,
+        ),
     )
     return {"answer": response.text, "sources": hits}

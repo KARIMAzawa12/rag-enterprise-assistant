@@ -245,6 +245,10 @@ def build_graph(
     return graph.compile(checkpointer=checkpointer)
 
 
+def _progress(label: str):
+    return lambda index, total, title: print(f"  [{label} {index}/{total}] {title}...", flush=True)
+
+
 def real_tools(use_cache: bool = True) -> AgentTools:
     from src.agent.auditor import audit_company
     from src.agent.cache import load_cached, save_cached
@@ -255,11 +259,19 @@ def real_tools(use_cache: bool = True) -> AgentTools:
             cached = load_cached(source)
             if cached is not None:
                 return cached
-        results = audit_company(company_source=source)
+        results = audit_company(progress=_progress("audit"), company_source=source)
         save_cached(source, results)
         return results
 
     def fix(to_fix: list[dict], source: str) -> list[dict]:
-        return propose_fixes(to_fix, source)
+        return propose_fixes(to_fix, source, progress=_progress("fix"))
 
-    return AgentTools(audit=audit, fix=fix, index_amended=index_amended, reaudit=reaudit)
+    def reaudit_with_progress(requirement_ids: list[int], amended_source: str) -> dict:
+        return reaudit(requirement_ids, amended_source, progress=_progress("re-audit"))
+
+    return AgentTools(
+        audit=audit,
+        fix=fix,
+        index_amended=index_amended,
+        reaudit=reaudit_with_progress,
+    )
