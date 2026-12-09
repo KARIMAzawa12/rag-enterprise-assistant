@@ -1,0 +1,22 @@
+Politique de confidentialité - Atlas Services SARL (DOCUMENT FICTIF DE DÉMONSTRATION)
+
+Article 1 Données collectées
+Atlas Services collecte le nom, l'adresse e-mail et le numéro de téléphone de ses clients via le formulaire de son site web. Ces données servent à gérer les commandes et à envoyer des offres commerciales.
+
+Article 2 Consentement
+En utilisant le site web, le client est réputé accepter la présente politique et le traitement de ses données.
+
+Article 3 Durée de conservation
+Les données des clients sont conservées sans limitation de durée.
+
+Article 4 Accès aux données
+Un client peut demander l'accès à ses données en écrivant à contact@atlas-services.example. Atlas Services répond dans un délai de 30 jours.
+
+Article 5 Newsletters
+Chaque e-mail promotionnel contient un lien de désinscription. Le client peut ainsi cesser de recevoir des offres commerciales à tout moment et sans frais.
+
+Article 6 Sécurité
+Les données sont stockées sur un serveur protégé par un mot de passe.
+
+Article 7 Hébergement
+Les données sont hébergées chez un prestataire cloud situé hors du Maroc.

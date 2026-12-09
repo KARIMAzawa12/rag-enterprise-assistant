@@ -1,32 +1,48 @@
-# RAG Enterprise Assistant
+# RAG Enterprise Assistant & Compliance Agent (Loi 09-08)
 
-Assistant IA qui répond aux questions sur des documents (PDF, DOCX, TXT) et cite ses sources (fichier + page).
+Assistant Python qui répond à des questions sur des documents avec citations (fichier + page),
+et agent d'audit qui compare une politique de confidentialité à la loi marocaine 09-08.
+
+> Outil d'aide à la vérification : ne remplace pas un avis juridique.
+> Les documents de test sont fictifs.
+
+## Ce que fait le projet
+
+**1. Assistant RAG (`app.py`)** : questions-réponses sur des PDF/DOCX/TXT, avec les sources affichées.
+
+**2. Compliance Agent V1 (page « Compliance Agent »)** : audit d'une politique d'entreprise sur
+17 exigences de la loi. Pour chaque exigence : verdict (Conforme / Partiel / Non conforme /
+Non documenté), citation exacte du document, référence d'article, recommandation. Export Word.
+
+**3. Agent V2 (LangGraph, en ligne de commande)** : boucle audit → plan → correctifs →
+**validation humaine** → document amendé → ré-audit, bornée par un nombre maximal d'itérations.
 
 ## Architecture
 
 ```
-Upload -> Extraction -> Nettoyage -> Chunking (par article)
-       -> Embeddings -> ChromaDB (cosine)
+Documents → extraction par page → découpage par article de loi → embeddings (multilingue)
+          → ChromaDB (métadonnées : doc_type = law | company | amended, source, page)
 
-Question -> Embedding -> Top-k chunks -> Prompt -> LLM -> Réponse + citations [n]
+Pour chaque exigence : extraits de la loi + extraits de la politique
+   → Gemini (verdict JSON) → vérificateur Python → score de risque
+
+Graphe LangGraph :
+  audit → plan → fix → review (interrupt) → amend → re-audit → (plan | finish)
 ```
 
-## Stack
+## Points techniques
 
-- Python 3.12
-- pypdf, python-docx (extraction)
-- sentence-transformers `paraphrase-multilingual-MiniLM-L12-v2` (embeddings, 384 dimensions)
-- ChromaDB (base vectorielle, similarité cosinus)
-- Gemini API (génération)
-- Streamlit (interface)
-
-## Choix techniques
-
-- **Chunking par article** : le découpage par taille fixe coupait les articles de loi en deux. Avec le chunking par article, "Article 7 - Droit d'accès" est remonté en 2e position (il n'apparaissait pas dans le top-10 avant).
-- **Même modèle d'embedding** pour les chunks et les questions.
-- **Prompt strict** : réponse uniquement à partir des extraits, citations obligatoires, phrase fixe si l'information est absente.
-- **Retry et modèle de secours** : gestion des erreurs 429/500/503 de l'API.
-- **Limite de tokens** : `max_output_tokens` relevé à 4096, car le "thinking" consommait le budget et tronquait les réponses.
+- **Vérificateur déterministe** (`src/agent/verifier.py`) : chaque citation doit exister dans les
+  extraits récupérés et chaque article cité doit figurer dans les extraits de loi. Il prouve que la
+  preuve existe, pas que le verdict est juste.
+- **Scoring de risque** (`src/agent/risk.py`) : criticité (pondération indicative) × gravité du verdict.
+- **Correctifs sans invention de faits** : les informations propres à l'entreprise deviennent des
+  champs `[À COMPLÉTER : ...]`. Un ré-audit « Conforme » est plafonné à « Partiel » si la clause
+  contient encore de tels champs.
+- **Validation humaine** : le graphe s'arrête (`interrupt`) ; rien n'est approuvé sans décision explicite.
+- **Robustesse API** : délai par appel, retry, modèle de secours (429/500/503/504 et erreurs réseau).
+- **Cache d'audit** par hash du document et de la checklist.
+- **68 tests** (`pytest`), exécutables sans clé API : le graphe est testé avec de faux outils.
 
 ## Installation
 
@@ -36,26 +52,41 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-Copier `.env.example` en `.env` et renseigner `GEMINI_API_KEY`.
+Copier `.env.example` en `.env` et renseigner `GEMINI_API_KEY`, `GEMINI_MODEL`,
+`GEMINI_FALLBACK_MODEL` (optionnel : `GEMINI_TIMEOUT_S`, 60 par défaut).
 
-## Lancer
+## Utilisation
 
 ```bash
-streamlit run app.py
+# indexer la loi (PDF à fournir) puis une politique d'entreprise
+python ingest.py law data/raw/Loi-09-08-Fr.pdf
+python ingest.py company samples/politique_confidentialite_fictive.txt
+
+streamlit run app.py                      # RAG + page Compliance Agent
+
+# agent V2 : 1 itération, avec validation humaine dans le terminal
+python run_agent.py politique_confidentialite_fictive.txt 1 --review
+
+python -m pytest -q
 ```
 
-Uploader un document dans la barre latérale, cliquer sur "Indexer les documents", puis poser une question.
-
-Indexation en ligne de commande : `python ingest.py chemin/vers/document.pdf`
+`samples/` contient deux politiques fictives (une insuffisante, une plutôt conforme).
+Le texte de la loi n'est pas inclus dans le dépôt.
 
 ## Limites connues
 
-- Recherche vectorielle seule : le premier résultat n'est pas toujours le plus pertinent.
-- Pas de reranking ni de recherche hybride (BM25).
-- Pas d'OCR : les PDF scannés ne sont pas pris en charge.
-- Les tableaux des fichiers DOCX ne sont pas extraits.
-- Pas d'évaluation chiffrée (Recall@k) pour le moment.
+- Le routage du graphe V2 est décidé par le code, pas par un LLM : ce n'est pas encore un
+  orchestrateur autonome.
+- Les verdicts du LLM peuvent varier d'une exécution à l'autre et rester discutables même avec une
+  citation vérifiée : la relecture humaine est nécessaire.
+- Un « Conforme » après correctif signifie que le texte amendé couvre l'exigence, pas que
+  l'entreprise l'applique.
+- Recherche vectorielle seule (pas de reranking ni de recherche hybride).
+- Pas encore d'évaluation chiffrée ; documents de test fictifs.
+- Pas d'OCR (PDF scannés non pris en charge) ; tableaux DOCX non extraits.
+- La checklist de 17 exigences et les pondérations de risque sont des choix de l'auteur.
 
-## Améliorations prévues
+## Suite prévue
 
-Recherche hybride, reranking, jeu d'évaluation avec Recall@k, OCR, Docker.
+Orchestrateur LLM avec garde-fous, évaluation sur plusieurs documents avec exécutions répétées,
+page Streamlit pour l'agent V2.
