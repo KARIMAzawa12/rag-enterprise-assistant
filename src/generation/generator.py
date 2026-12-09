@@ -16,6 +16,7 @@ SYSTEM_PROMPT = (
 )
 
 RETRYABLE_CODES = {429, 500, 503}
+FALLBACK_CODES = RETRYABLE_CODES | {504}
 TRANSIENT_NAMES = {"TimeoutException", "TransportError"}
 REQUEST_TIMEOUT_MS = int(os.getenv("GEMINI_TIMEOUT_S", "60")) * 1000
 
@@ -75,7 +76,7 @@ def generate_with_fallback(client, models: list[str], contents: str, config):
         try:
             return call_with_retry(client, model, contents, config)
         except errors.APIError as error:
-            if error.code not in RETRYABLE_CODES:
+            if error.code not in FALLBACK_CODES:
                 raise
             last_error = error
     raise last_error

@@ -66,19 +66,17 @@ def propose_fix(client, models: list[str], result: dict, company_source: str | N
         "id": result["id"], "title": result["title"], "verdict": result["verdict"],
         "clause_text": "", "placeholders": 0, "flags": [],
     }
+    reason = "réponse invalide"
     try:
         response = generate_with_fallback(client, models, contents, config)
         parsed = _parse_fix(response.text or "")
-    except errors.APIError:
+    except errors.APIError as error:
         parsed = None
+        reason = f"erreur API {error.code}"
     if parsed is None:
-        fix["flags"] = ["génération échouée"]
+        print(f"    échec : {reason}", flush=True)
+        fix["flags"] = [f"génération échouée ({reason})"]
         return fix
-    clause = parsed["clause_text"]
-    fix["clause_text"] = clause
-    fix["placeholders"] = len(PLACEHOLDER.findall(clause))
-    fix["flags"] = find_flags(clause, [hit["text"] for hit in law_hits + company_hits])
-    return fix
 
 
 def propose_fixes(results, company_source, progress=None, limit=None) -> list[dict]:

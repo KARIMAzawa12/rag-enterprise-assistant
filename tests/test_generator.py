@@ -109,3 +109,18 @@ def test_fallback_does_not_hide_a_bad_model_name():
 def test_transient_detection_uses_class_names_so_any_http_library_works():
     assert gen.is_transient_network_error(ReadTimeout("x"))
     assert not gen.is_transient_network_error(ValueError("x"))
+
+
+def test_deadline_exceeded_goes_straight_to_the_fallback_model():
+    client = FakeClient([api_error(504), "ok"])
+    result = gen.generate_with_fallback(client, ["primary", "secours"], "hi", config())
+    assert result == "ok"
+    assert [call["model"] for call in client.models.calls] == ["primary", "secours"]
+
+
+def test_deadline_exceeded_everywhere_raises_the_last_error():
+    client = FakeClient([api_error(504), api_error(504)])
+    with pytest.raises(errors.APIError) as caught:
+        gen.generate_with_fallback(client, ["primary", "secours"], "hi", config())
+    assert caught.value.code == 504
+    assert len(client.models.calls) == 2
