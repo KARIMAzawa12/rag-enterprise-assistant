@@ -60,7 +60,8 @@ Copier `.env.example` en `.env` et renseigner `GEMINI_API_KEY`, `GEMINI_MODEL`,
 ```bash
 # indexer la loi (PDF à fournir) puis une politique d'entreprise
 python ingest.py law data/raw/Loi-09-08-Fr.pdf
-python ingest.py company samples/politique_confidentialite_fictive.txt
+copy samples\politique_confidentialite_fictive.txt data\raw\
+python ingest.py company data/raw/politique_confidentialite_fictive.txt
 
 streamlit run app.py                      # RAG + page Compliance Agent
 
@@ -70,8 +71,7 @@ python run_agent.py politique_confidentialite_fictive.txt 1 --review
 python -m pytest -q
 ```
 
-`samples/` contient deux politiques fictives (une insuffisante, une plutôt conforme).
-Le texte de la loi n'est pas inclus dans le dépôt.
+`samples/` contient une politique fictive volontairement insuffisante (Atlas Services), utilisée pour les démonstrations.Le texte de la loi n'est pas inclus dans le dépôt.
 
 ## Limites connues
 
